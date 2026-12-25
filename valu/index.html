@@ -31,7 +31,7 @@ button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:wh
 const $=id=>document.getElementById(id);
 let market=null,latestRows=[];
 const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const localDate=(d,timeZone='Europe/London')=>new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+const localDate=(d,timeZone='Asia/Taipei')=>new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
 async function getJson(url){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),8500);
@@ -109,10 +109,12 @@ async function loadData(){
   closes.forEach((ts,i)=>{
    const close=Number(quote.close?.[i]);
    if(!Number.isFinite(close)||close<=0)return;
-   const date=localDate(new Date(ts*1000),exchangeTimeZone);
-   history.push({date,priceUSD:close});
+   const timestamp=new Date(ts*1000);
+   const date=localDate(timestamp,'Asia/Taipei');
+   const sessionDate=localDate(timestamp,exchangeTimeZone);
+   history.push({date,sessionDate,priceUSD:close});
   });
-  const marketDate=meta.regularMarketTime?localDate(new Date(meta.regularMarketTime*1000),exchangeTimeZone):history.at(-1)?.date;
+  const marketDate=meta.regularMarketTime?localDate(new Date(meta.regularMarketTime*1000),'Asia/Taipei'):history.at(-1)?.date;
   if(!history.length)throw Error('找不到最近交易日的收盤紀錄');
   const currentPrice=price;
   const currentDate=marketDate||history.at(-1).date;
@@ -121,7 +123,7 @@ async function loadData(){
   const recentPrices=history.slice(-7);
   if(!recentPrices.length)throw Error('最近七日沒有有效交易紀錄');
   const recent=await Promise.all(recentPrices.map(async x=>{
-   const fxDay=await getHistoricalTaiwanBankFx(x.date);
+   const fxDay=await getHistoricalTaiwanBankFx(x.sessionDate);
    return {...x,fx:fxDay.rate,fxDate:fxDay.date,shares:Math.floor(budget/fxDay.rate/x.priceUSD)};
   }));
   const shares=Math.floor(usd/currentPrice);
@@ -142,7 +144,7 @@ async function loadData(){
   const minDate=recent.find(x=>x.shares===worst)?.date||'—';
   const maxDate=recent.find(x=>x.shares===best)?.date||'—';
   $('date').textContent='最新報價日期：'+currentDate;
-  $('status').textContent=entered+'（'+ticker+'）｜剛剛更新：'+new Date().toLocaleString('zh-TW')+'；臺灣銀行匯率日期：'+(fxJson.date||'最新可用')+'。'+(isBest?'目前股數並列或創下七日最高。':'目前尚未達到七日最高。');
+  $('status').textContent=entered+'（'+ticker+'）｜更新時間：'+new Date().toLocaleString('zh-TW')+'；匯率來源：臺灣銀行 USD 即期賣出（最新可用牌告）。'+(isBest?'目前股數並列或創下七日最高。':'目前尚未達到七日最高。');
   $('history').innerHTML='<div><span>七日最低</span><span>'+worst+' 股 · '+minDate+'</span></div><div><span>七日最高</span><span>'+best+' 股 · '+maxDate+'</span></div><div><span>目前位置</span><span>'+shares+' 股</span></div>'+recent.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+' · FX '+fmt(x.fx,4)+'</span></div>').join('');
   renderChart(recent,shares);
  }catch(e){
