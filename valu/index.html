@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>VALU 買入計算器</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--muted:#9aa9bd;--text:#eef4ff;--accent:#78a9ff;--line:#2a3850}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101d32,var(--bg) 55%);color:var(--text);font:16px system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:24px 16px}
+main{max-width:520px;margin:0 auto}.top{margin:8px 0 22px}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.12em;font-weight:700}.top h1{font-size:27px;margin:7px 0}.sub,.hint{color:var(--muted);font-size:13px;line-height:1.55}
+.card{background:rgba(21,31,48,.94);border:1px solid var(--line);border-radius:18px;padding:19px;margin:14px 0;box-shadow:0 12px 35px #0003}
+label{display:block;color:#c7d3e5;font-size:13px;margin:14px 0 7px}
+input{width:100%;background:#0c1524;border:1px solid #35455f;border-radius:11px;color:var(--text);font:inherit;padding:13px;outline:none}
+input:focus{border-color:var(--accent)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{border:0;border-radius:10px;padding:11px 14px;background:#263954;color:white;font-weight:650;font-size:14px}
+button.primary{background:var(--accent);color:#081426;width:100%;margin-top:15px}
+.result{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}
+.tile{background:#0d1727;border:1px solid var(--line);border-radius:13px;padding:14px}
+.tile .k{font-size:12px;color:var(--muted)}.tile .v{font-size:23px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}
+.big{grid-column:1/-1}.big .v{font-size:34px;color:#9dc1ff}
+.status{font-size:12px;color:var(--muted);margin-top:10px;min-height:18px}
+.foot{font-size:12px;color:var(--muted);line-height:1.6;margin:18px 3px}
+@media(max-width:380px){.grid{grid-template-columns:1fr}.tile .v{font-size:20px}}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="eyebrow">ETF PURCHASE PLANNER</div><h1>VALU 買入計算器</h1><div class="sub">輸入台幣預算、匯率與 VALU 美元報價，估算最多可買的整股數。</div></header>
+<section class="card">
+<label for="budget">台幣預算（TWD）</label><input id="budget" type="number" inputmode="decimal" min="0" step="1000" value="100000">
+<div class="grid">
+<div><label for="fx">USD / TWD 匯率</label><input id="fx" type="number" inputmode="decimal" min="0" step="0.0001" value="32.5"></div>
+<div><label for="price">VALU 美元價格</label><input id="price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="輸入報價"></div>
+</div>
+<button id="refresh" type="button" style="margin-top:12px">更新參考匯率</button>
+<div class="status" id="status" aria-live="polite">匯率可手動修改；股價請填入 LSE 美元交易線 VALU 報價。</div>
+<button class="primary" id="calc" type="button">計算可買股數</button>
+<div class="result" aria-live="polite">
+<div class="tile big"><div class="k">最多可買整股</div><div class="v" id="shares">—</div></div>
+<div class="tile"><div class="k">可用美元</div><div class="v" id="usd">—</div></div>
+<div class="tile"><div class="k">買入金額（USD）</div><div class="v" id="spent">—</div></div>
+<div class="tile"><div class="k">剩餘美元</div><div class="v" id="leftusd">—</div></div>
+<div class="tile"><div class="k">剩餘台幣估值</div><div class="v" id="lefttwd">—</div></div>
+</div></section>
+<p class="foot">標的：LSE 美元交易線 VALU（不是英鎊線 VALL）。本工具不計手續費、交易稅、匯差或其他券商費用。報價請以富邦下單畫面為準；匯率為參考值，計算結果僅供估算。</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function fmt(n,d=2){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function calculate(){
+ const budget=Number($('budget').value),fx=Number($('fx').value),price=Number($('price').value);
+ if(!(budget>0&&fx>0&&price>0)){ $('status').textContent='請輸入大於 0 的預算、匯率與 VALU 價格。';return; }
+ const usd=budget/fx,shares=Math.floor(usd/price),spent=shares*price,left=usd-spent;
+ $('shares').textContent=shares.toLocaleString('en-US')+' 股';
+ $('usd').textContent='$'+fmt(usd);$('spent').textContent='$'+fmt(spent);
+ $('leftusd').textContent='$'+fmt(left);$('lefttwd').textContent='NT$'+fmt(left*fx,0);
+ $('status').textContent='已依輸入數值完成估算。';
+}
+$('calc').addEventListener('click',calculate);
+['budget','fx','price'].forEach(id=>$(id).addEventListener('input',calculate));
+$('refresh').addEventListener('click',async()=>{
+ $('status').textContent='正在取得參考匯率…';
+ try{const r=await fetch('https://api.frankfurter.app/latest?from=USD&to=TWD');if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();$('fx').value=j.rates.TWD;$('status').textContent='匯率已更新（參考日期：'+j.date+'），可自行修改。';calculate();}
+ catch(e){$('status').textContent='匯率更新失敗，請手動輸入匯率。';}
+});
+calculate();
+</script></body></html>
