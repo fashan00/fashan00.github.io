@@ -111,18 +111,18 @@ async function loadData(){
   });
   const marketDate=meta.regularMarketTime?localDate(new Date(meta.regularMarketTime*1000)):history.at(-1)?.date;
   if(!history.length)throw Error('找不到最近交易日的收盤紀錄');
-  let currentPrice=price;
-  let currentDate=marketDate||history.at(-1).date;
-  const last=history.at(-1);
-  if(last.date===currentDate){
-   last.priceUSD=currentPrice;
-   last.shares=Math.floor(usd/currentPrice);
-  }else{
-   history.push({date:currentDate,priceUSD:currentPrice,shares:Math.floor(usd/currentPrice)});
-  }
-  const recentPrices=history.slice(-7);
+  const currentPrice=price;
+  const currentDate=marketDate||history.at(-1).date;
+  // 今天直接沿用首頁已取得的即時股價與最新臺銀匯率，不重複抓取或計算。
+  // 其餘六筆才使用各交易日收盤價與該交易日的臺銀匯率。
+  const currentPoint={date:currentDate,priceUSD:currentPrice};
+  const pastSix=history.filter(x=>x.date<currentDate).slice(-6);
+  const recentPrices=[...pastSix,currentPoint];
   if(!recentPrices.length)throw Error('最近七日沒有有效交易紀錄');
   const recent=await Promise.all(recentPrices.map(async x=>{
+   if(x.date===currentDate){
+    return {...x,fx,fxDate:fxJson.date,shares:Math.floor(budget/fx/x.priceUSD)};
+   }
    const fxDay=await getHistoricalTaiwanBankFx(x.date);
    return {...x,fx:fxDay.rate,fxDate:fxDay.date,shares:Math.floor(budget/fxDay.rate/x.priceUSD)};
   }));
