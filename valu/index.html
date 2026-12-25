@@ -2,36 +2,30 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101827"><title>ETF Notifier｜VALU 監控</title>
+<meta name="theme-color" content="#101827"><title>VALU 買進試算</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--muted:#9aa9bd;--text:#eef4ff;--accent:#78a9ff;--line:#2a3850}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101d32,var(--bg) 55%);color:var(--text);font:16px system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:24px 16px 40px}
-main{max-width:540px;margin:0 auto}.top{margin:8px 0 22px}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.12em;font-weight:700}.top h1{font-size:28px;margin:7px 0}.sub{color:var(--muted);font-size:13px;line-height:1.55}
-.card{background:rgba(21,31,48,.94);border:1px solid var(--line);border-radius:18px;padding:19px;margin:14px 0;box-shadow:0 12px 35px #0003}
+main{max-width:480px;margin:0 auto}.top{margin:4px 0 16px}.top h1{font-size:23px;margin:4px 0}.sub{display:none}
+.card{background:rgba(21,31,48,.94);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 8px 24px #0002}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px}.tag{font-size:11px;color:#b7d1ff;border:1px solid #425c83;border-radius:20px;padding:5px 9px}
 label{display:block;color:#c7d3e5;font-size:13px;margin:14px 0 7px}input{width:100%;background:#0c1524;border:1px solid #35455f;border-radius:11px;color:var(--text);font:inherit;padding:13px}
 button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:white;font-weight:650;font-size:14px;cursor:pointer}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}.tile{background:#0d1727;border:1px solid var(--line);border-radius:13px;padding:14px;min-width:0}.tile .k{font-size:12px;color:var(--muted)}.tile .v{font-size:21px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}.big{grid-column:1/-1}.big .v{font-size:36px;color:#9dc1ff}
-.status{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;min-height:18px}.foot{font-size:12px;color:var(--muted);line-height:1.6;margin:18px 3px}.history{font-size:13px;line-height:1.8;color:#c7d3e5}.history div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.tile{background:transparent;border:0;border-radius:0;padding:8px 4px;min-width:0}.tile .k{font-size:11px;color:var(--muted)}.tile .v{font-size:18px;font-weight:700;margin-top:3px;overflow-wrap:anywhere}.big{grid-column:1/-1;background:#0d1727;border:1px solid var(--line);border-radius:13px;padding:16px}.big .v{font-size:42px;color:#9dc1ff;line-height:1.15}
+.status{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;min-height:18px}.foot{font-size:12px;color:var(--muted);line-height:1.6;margin:18px 3px}.history{font-size:12px;line-height:1.6;color:#c7d3e5;margin-top:8px;min-height:22px}.history div{display:flex;justify-content:space-between;padding:3px 0}
 @media(max-width:380px){.tile .v{font-size:18px}}
- .chart{margin:16px 0 10px;padding:12px 8px 4px;background:#0d1727;border:1px solid var(--line);border-radius:13px;overflow:hidden}.chart svg{display:block;width:100%;height:auto;overflow:visible}.chart-legend{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;margin:2px 5px 5px}.chart-empty{padding:20px 8px;color:var(--muted);font-size:13px}</style></head>
+ .chart{margin:16px 0 10px;padding:12px 8px 4px;background:#0d1727;border:1px solid var(--line);border-radius:13px;overflow:hidden}.chart svg{display:block;width:100%;height:auto;overflow:visible}.chart-legend{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;margin:2px 5px 5px}.chart-empty{padding:20px 8px;color:var(--muted);font-size:13px}.section-title{font-size:15px;font-weight:700}.budget-box{margin-top:10px}.budget-box summary{font-size:13px;color:var(--muted);cursor:pointer;padding:8px 2px}.budget-box input{margin-top:6px}.foot{display:none}</style></head>
 <body><main>
-<header class="top"><div class="eyebrow">ETF NOTIFIER</div><div class="row"><h1>VALU 七日監控</h1><span class="tag">LSE · USD</span></div><div class="sub">每次開啟重新抓取行情，不使用手機快取。優先顯示可買股數，再顯示七日高低點與目前位置。</div></header>
-<section class="card">
-<div class="row"><strong>最新監控結果</strong><button id="reload" type="button">重新整理</button></div>
-<div class="grid">
-<div class="tile big"><div class="k">NT$1,000,000 最多可買</div><div class="v" id="shares">載入中…</div></div>
-<div class="tile"><div class="k">VALU 最新價格</div><div class="v" id="price">—</div></div>
-<div class="tile"><div class="k">USD / TWD（臺灣銀行即期賣出）</div><div class="v" id="fx">—</div></div>
-<div class="tile"><div class="k">換算可用美元</div><div class="v" id="usd">—</div></div>
-<div class="tile"><div class="k">買入金額</div><div class="v" id="spent">—</div></div>
-<div class="tile"><div class="k">剩餘台幣估值</div><div class="v" id="remaining">—</div></div>
-<div class="tile"><div class="k">七日最多可買</div><div class="v" id="best">—</div></div>
-<div class="tile"><div class="k">報價時間</div><div class="v" id="date">—</div></div>
-</div><div class="status" id="status" aria-live="polite">正在連線取得最新行情…</div></section>
-<section class="card"><div class="row"><strong>最近七日可買股數</strong><span class="tag">股數趨勢</span></div><div id="chart" class="chart"><div class="status">等待七日資料…</div></div><div class="history" id="history">尚無資料</div></section>
-<section class="card"><strong>預算試算</strong><label for="budget">台幣預算（TWD）</label><input id="budget" type="number" min="1" step="1000" value="1000000"><div class="status">監控基準固定為 NT$1,000,000；修改此處只影響本機股數試算。</div></section>
-<p class="foot">標的：倫敦交易所美元交易線 VALU（Yahoo Finance ticker VALU.L；不是英鎊線 VALL）。開啟或重新整理時透過免費 CORS 中介取得 Yahoo Finance 報價及臺灣銀行美元即期賣出價。交易時段顯示最新可用市場報價；休市時顯示最近一次正常交易報價。未計券商手續費、交易稅及匯差，實際下單以富邦報價為準。行情來源可能限制瀏覽器跨域存取，若讀取失敗請稍後重試。</p>
+<header class="top"><div class="row"><h1>VALU 買進試算</h1><span class="tag">LSE · USD</span></div></header>
+<section class="card"><div class="row"><strong>目前買進能力</strong><button id="reload" type="button">更新</button></div>
+<div class="grid"><div class="tile big"><div class="k">NT$1,000,000 預算可買</div><div class="v" id="shares">載入中…</div></div>
+<div class="tile"><div class="k">VALU 股價</div><div class="v" id="price">—</div></div><div class="tile"><div class="k">USD / TWD · 臺銀即期賣出</div><div class="v" id="fx">—</div></div>
+<div class="tile"><div class="k">買入金額</div><div class="v" id="spent">—</div></div><div class="tile"><div class="k">剩餘台幣</div><div class="v" id="remaining">—</div></div>
+<div class="tile"><div class="k">可用美元</div><div class="v" id="usd">—</div></div><div class="tile"><div class="k">七日最高可買</div><div class="v" id="best">—</div></div><div id="date" hidden></div></div>
+<div class="status" id="status" aria-live="polite">正在更新行情…</div>
+<details class="budget-box"><summary>調整預算</summary><label for="budget">台幣預算（TWD）</label><input id="budget" type="number" min="1" step="1000" value="1000000"></details></section>
+<section class="card"><div class="row"><strong class="section-title">最近 7 個交易日</strong><span class="tag">可買股數</span></div><div id="chart" class="chart"><div class="status">等待資料…</div></div><div class="history" id="history">點選圖表上的圓點查看當日數據</div></section>
+<p class="foot">標的：倫敦交易所美元交易線 VALU（Yahoo Finance ticker VALU.L；不是英鎊線 VALL）。每次開啟重新抓取 Yahoo Finance 報價及臺灣銀行美元即期賣出價。未計券商手續費、交易稅及匯差，實際下單以富邦報價為準。</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
