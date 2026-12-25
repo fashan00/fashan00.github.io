@@ -16,7 +16,7 @@ button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:wh
 @media(max-width:380px){.tile .v{font-size:18px}}
 </style></head>
 <body><main>
-<header class="top"><div class="eyebrow">ETF NOTIFIER</div><div class="row"><h1>VALU 七日監控</h1><span class="tag">LSE · USD</span></div><div class="sub">開啟網頁時才更新行情。固定以 NT$1,000,000 計算可買整股數，並比較最近七個日曆日內的交易資料。</div></header>
+<header class="top"><div class="eyebrow">ETF NOTIFIER</div><div class="row"><h1>VALU 七日監控</h1><span class="tag">LSE · USD</span></div><div class="sub">每次開啟重新抓取行情，不使用手機快取。優先顯示可買股數，再顯示七日高低點與目前位置。</div></header>
 <section class="card">
 <div class="row"><strong>最新監控結果</strong><button id="reload" type="button">重新整理</button></div>
 <div class="grid">
@@ -31,7 +31,7 @@ button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:wh
 </div><div class="status" id="status" aria-live="polite">正在連線取得最新行情…</div></section>
 <section class="card"><strong>最近七日交易紀錄</strong><div class="history" id="history">尚無資料</div></section>
 <section class="card"><strong>預算試算</strong><label for="budget">台幣預算（TWD）</label><input id="budget" type="number" min="1" step="1000" value="1000000"><div class="status">監控基準固定為 NT$1,000,000；修改此處只影響本機股數試算。</div></section>
-<p class="foot">標的：倫敦交易所美元交易線 VALU（Yahoo Finance ticker VALU.L；不是英鎊線 VALL）。開啟或重新整理網頁時才抓取 Yahoo Finance 報價及 Frankfurter 最新參考匯率。交易時段顯示最新可用市場報價；休市時顯示最近一次正常交易報價。未計券商手續費、交易稅及匯差，實際下單以富邦報價為準。行情來源可能限制瀏覽器跨域存取，若讀取失敗請稍後重試。</p>
+<p class="foot">標的：倫敦交易所美元交易線 VALU（Yahoo Finance ticker VALU.L；不是英鎊線 VALL）。開啟或重新整理時透過免費 CORS 中介取得 Yahoo Finance 報價及臺灣銀行美元即期賣出匯率。交易時段顯示最新可用市場報價；休市時顯示最近一次正常交易報價。未計券商手續費、交易稅及匯差，實際下單以富邦報價為準。行情來源可能限制瀏覽器跨域存取，若讀取失敗請稍後重試。</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -39,9 +39,26 @@ let market=null;
 const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const localDate=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
 async function getJson(url){
- const r=await fetch(url,{cache:'no-store'});
- if(!r.ok)throw Error('HTTP '+r.status+' from data provider');
- return r.json();
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),8500);
+ try{const r=await fetch('https://proxy.cors.dev/'+url,{cache:'no-store',credentials:'omit',signal:controller.signal});
+ if(!r.ok)throw Error('HTTP '+r.status+(r.headers.get('X-Cors-Error')?': '+r.headers.get('X-Cors-Error'):''));
+ return r.json();}finally{clearTimeout(timer)}
+}
+async function getBotFx(){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8500);
+ try{
+  const r=await fetch('https://proxy.cors.dev/https://rate.bot.com.tw/xrt/flcsv/0/day',{cache:'no-store',credentials:'omit',signal:controller.signal});
+  if(!r.ok)throw Error('臺銀匯率 HTTP '+r.status);
+  const csv=await r.text();
+  const lines=csv.replace(/^\\uFEFF/,'').trim().split(/\\r?\\n/);
+  const row=lines.map(line=>line.match(/(?:\"[^\"]*(?:\"\"[^\"]*)*\"|[^,]*)(?:,|$)/g)?.map(x=>x.replace(/,$/,'').replace(/^\"|\"$/g,''))||[]).find(cols=>cols.some(x=>/USD|美金/.test(x)));
+  if(!row)throw Error('臺銀 CSV 找不到美元匯率');
+  const values=row.map(x=>Number(String(x).replace(/,/g,''))).filter(x=>Number.isFinite(x)&&x>20&&x<50);
+  const fx=values[values.length-1];
+  if(!(fx>0))throw Error('臺銀美元匯率格式異常');
+  return {rates:{TWD:fx},date:lines[0]?.split(',')[0]||'最新牌告'};
+ }finally{clearTimeout(timer)}
 }
 async function loadData(){
  $('status').textContent='正在取得最新 VALU 報價與匯率…';
@@ -49,7 +66,7 @@ async function loadData(){
  try{
   const [chartJson,fxJson]=await Promise.all([
    getJson('https://query1.finance.yahoo.com/v8/finance/chart/VALU.L?range=10d&interval=1d'),
-   getJson('https://api.frankfurter.app/latest?from=USD&to=TWD')
+   getBotFx()
   ]);
   const result=chartJson.chart?.result?.[0];
   if(!result)throw Error(chartJson.chart?.error?.description||'Yahoo Finance 暫時沒有報價');
@@ -88,6 +105,7 @@ async function loadData(){
   const spentUSD=shares*currentPrice;
   const remainingUSD=usd-spentUSD;
   const best=Math.max(...recent.map(x=>x.shares));
+  const worst=Math.min(...recent.map(x=>x.shares));
   const isBest=shares>=best;
   market={price:currentPrice,fx,usd,shares};
   $('shares').textContent=shares.toLocaleString('en-US')+' 股';
@@ -97,9 +115,23 @@ async function loadData(){
   $('spent').textContent='US$'+fmt(spentUSD);
   $('remaining').textContent='NT$'+fmt(remainingUSD*fx,0);
   $('best').textContent=best.toLocaleString('en-US')+' 股';
+  const minDate=recent.find(x=>x.shares===worst)?.date||'—';
+  const maxDate=recent.find(x=>x.shares===best)?.date||'—';
   $('date').textContent=currentDate+(currentDate===todayLondon?'（今日報價）':'（最近交易日）');
   $('status').textContent='剛剛更新：'+new Date().toLocaleString('zh-TW')+'；匯率日期：'+(fxJson.date||'最新可用')+'。'+(isBest?'目前股數並列或創下七日最高。':'目前尚未達到七日最高。');
-  $('history').innerHTML=recent.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+'</span></div>').join('');
+  $('history').innerHTML='<div><span>七日最低</span><span>'+worst+' 股 · '+minDate+'</span></div><div><span>七日最高</span><span>'+best+' 股 · '+maxDate+'</span></div><div><span>目前位置</span><span>'+shares+' 股</span></div>'+recent.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · 
+ }catch(e){
+  $('status').textContent='更新失敗：'+e.message+'。部分行情服務可能不允許瀏覽器直接讀取。';
+ }finally{$('reload').disabled=false;}
+}
+$('reload').addEventListener('click',loadData);
+$('budget').addEventListener('input',()=>{
+ if(!market)return;
+ const n=Number($('budget').value);
+ if(n>0)$('shares').textContent=Math.floor(n/market.fx/market.price).toLocaleString('en-US')+' 股（本機預算）';
+});
+loadData();
+</script></body></html>+fmt(x.priceUSD,4)+'</span></div>').join('');
  }catch(e){
   $('status').textContent='更新失敗：'+e.message+'。部分行情服務可能不允許瀏覽器直接讀取。';
  }finally{$('reload').disabled=false;}
