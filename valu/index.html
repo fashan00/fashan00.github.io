@@ -49,7 +49,7 @@ async function getTaiwanBankFx(){
   const line=csv.split(String.fromCharCode(10)).map(x=>x.trim()).find(x=>x.startsWith('USD,'));
   if(!line)throw Error('臺灣銀行資料中找不到 USD 匯率');
   const cells=line.split(',').map(x=>x.trim().replace(/^"|"$/g,''));
-  const fx=Number((cells[6]||'').replace(/,/g,''));
+  const fx=Number((cells[5]||'').replace(/,/g,''));
   if(!(fx>0))throw Error('臺灣銀行 USD 即期賣出價格式異常');
   return {rates:{TWD:fx},date:'臺灣銀行今日牌告（即期賣出）'};
  }finally{clearTimeout(timer)}
