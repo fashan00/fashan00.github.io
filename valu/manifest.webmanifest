@@ -1,0 +1,11 @@
+{
+  "name": "ETF Notifier",
+  "short_name": "ETF Notifier",
+  "start_url": "/valu/",
+  "scope": "/valu/",
+  "display": "standalone",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "description": "VALU 七日最多可買股數監控",
+  "icons": []
+}
