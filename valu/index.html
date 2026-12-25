@@ -22,7 +22,7 @@ button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:wh
 <div class="grid">
 <div class="tile big"><div class="k">NT$1,000,000 最多可買</div><div class="v" id="shares">載入中…</div></div>
 <div class="tile"><div class="k">VALU 最新價格</div><div class="v" id="price">—</div></div>
-<div class="tile"><div class="k">USD / TWD</div><div class="v" id="fx">—</div></div>
+<div class="tile"><div class="k">USD / TWD（富邦證券賣出）</div><div class="v" id="fx">—</div></div>
 <div class="tile"><div class="k">換算可用美元</div><div class="v" id="usd">—</div></div>
 <div class="tile"><div class="k">買入金額</div><div class="v" id="spent">—</div></div>
 <div class="tile"><div class="k">剩餘台幣估值</div><div class="v" id="remaining">—</div></div>
@@ -31,7 +31,7 @@ button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:wh
 </div><div class="status" id="status" aria-live="polite">正在連線取得最新行情…</div></section>
 <section class="card"><div class="row"><strong>最近七日可買股數</strong><span class="tag">股數趨勢</span></div><div id="chart" class="chart"><div class="status">等待七日資料…</div></div><div class="history" id="history">尚無資料</div></section>
 <section class="card"><strong>預算試算</strong><label for="budget">台幣預算（TWD）</label><input id="budget" type="number" min="1" step="1000" value="1000000"><div class="status">監控基準固定為 NT$1,000,000；修改此處只影響本機股數試算。</div></section>
-<p class="foot">標的：倫敦交易所美元交易線 VALU（Yahoo Finance ticker VALU.L；不是英鎊線 VALL）。開啟或重新整理時透過免費 CORS 中介取得 Yahoo Finance 報價及臺灣銀行美元即期賣出匯率。交易時段顯示最新可用市場報價；休市時顯示最近一次正常交易報價。未計券商手續費、交易稅及匯差，實際下單以富邦報價為準。行情來源可能限制瀏覽器跨域存取，若讀取失敗請稍後重試。</p>
+<p class="foot">標的：倫敦交易所美元交易線 VALU（Yahoo Finance ticker VALU.L；不是英鎊線 VALL）。開啟或重新整理時透過免費 CORS 中介取得 Yahoo Finance 報價及富邦證券美元本公司賣出價。交易時段顯示最新可用市場報價；休市時顯示最近一次正常交易報價。未計券商手續費、交易稅及匯差，實際下單以富邦報價為準。行情來源可能限制瀏覽器跨域存取，若讀取失敗請稍後重試。</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -45,19 +45,26 @@ async function getJson(url){
  if(!r.ok)throw Error('HTTP '+r.status+(r.headers.get('X-Cors-Error')?': '+r.headers.get('X-Cors-Error'):''));
  return r.json();}finally{clearTimeout(timer)}
 }
-async function getBotFx(){
+async function getFubonFx(){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8500);
  try{
-  const r=await fetch('https://proxy.cors.dev/https://rate.bot.com.tw/xrt/flcsv/0/day',{cache:'no-store',credentials:'omit',signal:controller.signal});
-  if(!r.ok)throw Error('臺銀匯率 HTTP '+r.status);
-  const csv=await r.text();
-  const lines=csv.replace(/^\\uFEFF/,'').trim().split(/\\r?\\n/);
-  const row=lines.map(line=>line.match(/(?:\"[^\"]*(?:\"\"[^\"]*)*\"|[^,]*)(?:,|$)/g)?.map(x=>x.replace(/,$/,'').replace(/^\"|\"$/g,''))||[]).find(cols=>cols.some(x=>/USD|美金/.test(x)));
-  if(!row)throw Error('臺銀 CSV 找不到美元匯率');
-  const values=row.map(x=>Number(String(x).replace(/,/g,''))).filter(x=>Number.isFinite(x)&&x>20&&x<50);
-  const fx=values[values.length-1];
-  if(!(fx>0))throw Error('臺銀美元匯率格式異常');
-  return {rates:{TWD:fx},date:lines[0]?.split(',')[0]||'最新牌告'};
+  const r=await fetch('https://proxy.cors.dev/https://www.fbs.com.tw/Exchange/Index',{cache:'no-store',credentials:'omit',signal:controller.signal});
+  if(!r.ok)throw Error('富邦證券匯率頁 HTTP '+r.status);
+  const html=await r.text();
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  let fx=null;
+  for(const row of doc.querySelectorAll('tr')){
+   const txt=row.innerText||row.textContent||'';
+   if(txt.includes('USD')||txt.includes('美元')){
+    const cells=[...row.querySelectorAll('td,th')].map(x=>(x.innerText||x.textContent||'').trim());
+    const nums=cells.map(x=>Number(x.replaceAll(',','').replaceAll(' ',''))).filter(x=>Number.isFinite(x)&&x>20&&x<50);
+    if(nums.length>=2){fx=nums[nums.length-1];break}
+   }
+  }
+  if(!(fx>0))throw Error('富邦證券頁面沒有可讀取的 USD 本公司賣出價');
+  const body=doc.body?.innerText||'';
+  const p=body.indexOf('更新時間');
+  return {rates:{TWD:fx},date:p>=0?body.slice(p,p+40).replaceAll('\n',' ').trim():'富邦證券最新牌告'};
  }finally{clearTimeout(timer)}
 }
 
@@ -82,7 +89,7 @@ async function loadData(){
  try{
   const [chartJson,fxJson]=await Promise.all([
    getJson('https://query1.finance.yahoo.com/v8/finance/chart/VALU.L?range=10d&interval=1d'),
-   getBotFx()
+   getFubonFx()
   ]);
   const result=chartJson.chart?.result?.[0];
   if(!result)throw Error(chartJson.chart?.error?.description||'Yahoo Finance 暫時沒有報價');
@@ -134,7 +141,7 @@ async function loadData(){
   const minDate=recent.find(x=>x.shares===worst)?.date||'—';
   const maxDate=recent.find(x=>x.shares===best)?.date||'—';
   $('date').textContent=currentDate+(currentDate===todayLondon?'（今日報價）':'（最近交易日）');
-  $('status').textContent='剛剛更新：'+new Date().toLocaleString('zh-TW')+'；匯率日期：'+(fxJson.date||'最新可用')+'。'+(isBest?'目前股數並列或創下七日最高。':'目前尚未達到七日最高。');
+  $('status').textContent='剛剛更新：'+new Date().toLocaleString('zh-TW')+'；富邦證券匯率日期：'+(fxJson.date||'最新可用')+'。'+(isBest?'目前股數並列或創下七日最高。':'目前尚未達到七日最高。');
   $('history').innerHTML='<div><span>七日最低</span><span>'+worst+' 股 · '+minDate+'</span></div><div><span>七日最高</span><span>'+best+' 股 · '+maxDate+'</span></div><div><span>目前位置</span><span>'+shares+' 股</span></div>'+recent.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+'</span></div>').join('');
   renderChart(recent,shares);
  }catch(e){
