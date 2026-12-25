@@ -1,4 +1,4 @@
-name: ETF Notifier - VALU daily monitor
+name: ETF Notifier - VALU daily data
 on:
   schedule:
     - cron: '0 0 * * 1-5'
@@ -16,10 +16,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-      - name: Calculate seven-day best and optionally send push
-        env:
-          ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
-          ONESIGNAL_REST_API_KEY: ${{ secrets.ONESIGNAL_REST_API_KEY }}
+      - name: Update VALU price, FX and seven-day share comparison
         run: python .github/scripts/valu_monitor.py
       - name: Commit refreshed data
         run: |
