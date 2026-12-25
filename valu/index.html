@@ -96,7 +96,7 @@ async function loadData(){
   const meta=result.meta||{};
   const quote=result.indicators?.quote?.[0]||{};
   const closes=result.timestamp||[];
-  const fx=Number(fxJson.rates?.TWD);
+  const fx=Number(fxJson.rate);
   const price=Number(meta.regularMarketPrice);
   if(!(fx>0)||!(price>0))throw Error('報價或匯率資料不完整');
   const budget=1000000,usd=budget/fx;
@@ -146,6 +146,7 @@ async function loadData(){
   $('history').innerHTML='<div><span>七日最低</span><span>'+worst+' 股 · '+minDate+'</span></div><div><span>七日最高</span><span>'+best+' 股 · '+maxDate+'</span></div><div><span>目前位置</span><span>'+shares+' 股</span></div>'+recent.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+'</span></div>').join('');
   renderChart(recent,shares);
  }catch(e){
+  $('shares').textContent='暫時無法取得';
   $('status').textContent='更新失敗：'+e.message+'。部分行情服務可能不允許瀏覽器直接讀取。';
  }finally{$('reload').disabled=false;}
 }
