@@ -14,7 +14,7 @@ button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:wh
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}.tile{background:#0d1727;border:1px solid var(--line);border-radius:13px;padding:14px;min-width:0}.tile .k{font-size:12px;color:var(--muted)}.tile .v{font-size:21px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}.big{grid-column:1/-1}.big .v{font-size:36px;color:#9dc1ff}
 .status{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;min-height:18px}.foot{font-size:12px;color:var(--muted);line-height:1.6;margin:18px 3px}.history{font-size:13px;line-height:1.8;color:#c7d3e5}.history div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
 @media(max-width:380px){.tile .v{font-size:18px}}
-</style></head>
+ .chart{margin:16px 0 10px;padding:12px 8px 4px;background:#0d1727;border:1px solid var(--line);border-radius:13px;overflow:hidden}.chart svg{display:block;width:100%;height:auto;overflow:visible}.chart-legend{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;margin:2px 5px 5px}.chart-empty{padding:20px 8px;color:var(--muted);font-size:13px}</style></head>
 <body><main>
 <header class="top"><div class="eyebrow">ETF NOTIFIER</div><div class="row"><h1>VALU 七日監控</h1><span class="tag">LSE · USD</span></div><div class="sub">每次開啟重新抓取行情，不使用手機快取。優先顯示可買股數，再顯示七日高低點與目前位置。</div></header>
 <section class="card">
@@ -29,7 +29,7 @@ button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:wh
 <div class="tile"><div class="k">七日最多可買</div><div class="v" id="best">—</div></div>
 <div class="tile"><div class="k">報價時間</div><div class="v" id="date">—</div></div>
 </div><div class="status" id="status" aria-live="polite">正在連線取得最新行情…</div></section>
-<section class="card"><strong>最近七日交易紀錄</strong><div class="history" id="history">尚無資料</div></section>
+<section class="card"><div class="row"><strong>最近七日可買股數</strong><span class="tag">股數趨勢</span></div><div id="chart" class="chart"><div class="status">等待七日資料…</div></div><div class="history" id="history">尚無資料</div></section>
 <section class="card"><strong>預算試算</strong><label for="budget">台幣預算（TWD）</label><input id="budget" type="number" min="1" step="1000" value="1000000"><div class="status">監控基準固定為 NT$1,000,000；修改此處只影響本機股數試算。</div></section>
 <p class="foot">標的：倫敦交易所美元交易線 VALU（Yahoo Finance ticker VALU.L；不是英鎊線 VALL）。開啟或重新整理時透過免費 CORS 中介取得 Yahoo Finance 報價及臺灣銀行美元即期賣出匯率。交易時段顯示最新可用市場報價；休市時顯示最近一次正常交易報價。未計券商手續費、交易稅及匯差，實際下單以富邦報價為準。行情來源可能限制瀏覽器跨域存取，若讀取失敗請稍後重試。</p>
 </main>
@@ -59,6 +59,22 @@ async function getBotFx(){
   if(!(fx>0))throw Error('臺銀美元匯率格式異常');
   return {rates:{TWD:fx},date:lines[0]?.split(',')[0]||'最新牌告'};
  }finally{clearTimeout(timer)}
+}
+
+function renderChart(rows,currentShares){
+ const el=$('chart');
+ if(!rows.length){el.innerHTML='<div class="chart-empty">目前沒有七日資料</div>';return}
+ const data=rows.slice(),values=data.map(x=>x.shares),min=Math.min(...values),max=Math.max(...values);
+ const w=320,h=156,left=30,right=12,top=18,bottom=32,plotW=w-left-right,plotH=h-top-bottom;
+ const pad=max===min?Math.max(1,max*0.001):(max-min)*0.18,lo=min-pad,hi=max+pad;
+ const x=i=>left+(data.length===1?plotW/2:i*plotW/(data.length-1)),y=v=>top+(hi-v)/(hi-lo)*plotH;
+ const pts=data.map((d,i)=>x(i)+','+y(d.shares)).join(' ');
+ const minI=values.indexOf(min),maxI=values.indexOf(max),lastI=data.length-1;
+ const grid=[0,0.5,1].map(t=>{const yy=top+t*plotH,val=Math.round(hi-t*(hi-lo));return '<line x1="'+left+'" y1="'+yy+'" x2="'+(w-right)+'" y2="'+yy+'" stroke="#2a3850" stroke-width="1" stroke-dasharray="3 4"/><text x="'+(left-6)+'" y="'+(yy+4)+'" fill="#9aa9bd" font-size="9" text-anchor="end">'+val+'</text>'}).join('');
+ const circles=data.map((d,i)=>'<circle cx="'+x(i)+'" cy="'+y(d.shares)+'" r="'+(i===lastI?5:3.5)+'" fill="'+(i===lastI?'#78a9ff':i===maxI?'#55d6a0':i===minI?'#ff9b8e':'#c4d5ed')+'" stroke="#0d1727" stroke-width="2"/>').join('');
+ const labels=data.map((d,i)=>'<text x="'+x(i)+'" y="'+(h-10)+'" fill="#9aa9bd" font-size="9" text-anchor="middle">'+d.date.slice(5)+'</text>').join('');
+ const notes='<text x="'+x(minI)+'" y="'+Math.max(11,y(min)-9)+'" fill="#ffad9f" font-size="9" text-anchor="middle">低 '+min+'</text><text x="'+x(maxI)+'" y="'+Math.max(11,y(max)-9)+'" fill="#71e0b0" font-size="9" text-anchor="middle">高 '+max+'</text>';
+ el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="最近七日每日可買股數折線圖">'+grid+'<polyline points="'+pts+'" fill="none" stroke="#78a9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'+circles+notes+labels+'</svg><div class="chart-legend"><span>● 低點</span><span>● 高點</span><span>● 目前 '+currentShares+' 股</span></div>';
 }
 async function loadData(){
  $('status').textContent='正在取得最新 VALU 報價與匯率…';
@@ -120,18 +136,7 @@ async function loadData(){
   $('date').textContent=currentDate+(currentDate===todayLondon?'（今日報價）':'（最近交易日）');
   $('status').textContent='剛剛更新：'+new Date().toLocaleString('zh-TW')+'；匯率日期：'+(fxJson.date||'最新可用')+'。'+(isBest?'目前股數並列或創下七日最高。':'目前尚未達到七日最高。');
   $('history').innerHTML='<div><span>七日最低</span><span>'+worst+' 股 · '+minDate+'</span></div><div><span>七日最高</span><span>'+best+' 股 · '+maxDate+'</span></div><div><span>目前位置</span><span>'+shares+' 股</span></div>'+recent.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+'</span></div>').join('');
- }catch(e){
-  $('status').textContent='更新失敗：'+e.message+'。部分行情服務可能不允許瀏覽器直接讀取。';
- }finally{$('reload').disabled=false;}
-}
-$('reload').addEventListener('click',loadData);
-$('budget').addEventListener('input',()=>{
- if(!market)return;
- const n=Number($('budget').value);
- if(n>0)$('shares').textContent=Math.floor(n/market.fx/market.price).toLocaleString('en-US')+' 股（本機預算）';
-});
-loadData();
-</script></body></html>+fmt(x.priceUSD,4)+'</span></div>').join('');
+  renderChart(recent,shares);
  }catch(e){
   $('status').textContent='更新失敗：'+e.message+'。部分行情服務可能不允許瀏覽器直接讀取。';
  }finally{$('reload').disabled=false;}
