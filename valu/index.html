@@ -88,7 +88,7 @@ async function loadData(){
  $('reload').disabled=true;
  try{
   const [chartJson,fxJson]=await Promise.all([
-   getJson('https://query1.finance.yahoo.com/v8/finance/chart/VALU.L?range=10d&interval=1d'),
+   getJson('https://query1.finance.yahoo.com/v8/finance/chart/VALU.L?range=1mo&interval=1d'),
    getFubonFx()
   ]);
   const result=chartJson.chart?.result?.[0];
@@ -120,9 +120,7 @@ async function loadData(){
   }else{
    history.push({date:currentDate,priceUSD:currentPrice,shares:Math.floor(usd/currentPrice)});
   }
-  const cutoff=new Date();cutoff.setDate(cutoff.getDate()-6);
-  const cutoffStr=localDate(cutoff);
-  const recent=history.filter(x=>x.date>=cutoffStr).slice(-7);
+  const recent=history.slice(-7);
   if(!recent.length)throw Error('最近七日沒有有效交易紀錄');
   const shares=Math.floor(usd/currentPrice);
   const spentUSD=shares*currentPrice;
