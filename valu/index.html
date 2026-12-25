@@ -31,7 +31,7 @@ button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:wh
 const $=id=>document.getElementById(id);
 let market=null,latestRows=[];
 const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const localDate=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+const localDate=(d,timeZone='Europe/London')=>new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
 async function getJson(url){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),8500);
@@ -81,7 +81,7 @@ function renderChart(rows,currentShares){
  const circles=data.map((d,i)=>'<circle cx="'+x(i)+'" cy="'+y(d.shares)+'" r="'+(i===lastI?5:3.5)+'" fill="'+(i===lastI?'#78a9ff':i===maxI?'#55d6a0':i===minI?'#ff9b8e':'#c4d5ed')+'" stroke="#0d1727" stroke-width="2"/>').join('');
  const labels=data.map((d,i)=>'<text x="'+x(i)+'" y="'+(h-10)+'" fill="#9aa9bd" font-size="9" text-anchor="middle">'+d.date.slice(5)+'</text>').join('');
  const notes='<text x="'+x(minI)+'" y="'+Math.max(11,y(min)-9)+'" fill="#ffad9f" font-size="9" text-anchor="middle">低 '+min+'</text><text x="'+x(maxI)+'" y="'+Math.max(11,y(max)-9)+'" fill="#71e0b0" font-size="9" text-anchor="middle">高 '+max+'</text>';
- el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="最近七日每日可買股數折線圖">'+grid+'<polyline points="'+pts+'" fill="none" stroke="#78a9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'+circles+notes+labels+'</svg><div class="chart-legend"><span>● 低點</span><span>● 高點</span><span>● 目前 '+currentShares+' 股</span></div>';
+ el.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="最近七日每日可買股數折線圖">'+grid+'<polyline points="'+pts+'" fill="none" stroke="#78a9ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'+circles+notes+labels+'</svg><div class="chart-legend"><span>● 低點</span><span>● 高點</span><span>每日收盤價＋當日匯率</span></div>';
 }
 function yahooSymbol(value){const v=value.trim().toUpperCase();return v==='VALU'?'VALU.L':v;}
 async function loadData(){
@@ -104,29 +104,23 @@ async function loadData(){
   const price=Number(meta.regularMarketPrice);
   if(!(fx>0)||!(price>0))throw Error('報價或匯率資料不完整');
   const budget=Number($('budget').value);if(!(budget>0))throw Error('請輸入大於 0 的台幣預算');const usd=budget/fx;
-  const todayLondon=localDate(new Date());
+  const exchangeTimeZone=meta.exchangeTimezoneName||'Europe/London';
   const history=[];
   closes.forEach((ts,i)=>{
    const close=Number(quote.close?.[i]);
    if(!Number.isFinite(close)||close<=0)return;
-   const date=localDate(new Date(ts*1000));
-   const shares=Math.floor(usd/close);
-   history.push({date,priceUSD:close,shares});
+   const date=localDate(new Date(ts*1000),exchangeTimeZone);
+   history.push({date,priceUSD:close});
   });
-  const marketDate=meta.regularMarketTime?localDate(new Date(meta.regularMarketTime*1000)):history.at(-1)?.date;
+  const marketDate=meta.regularMarketTime?localDate(new Date(meta.regularMarketTime*1000),exchangeTimeZone):history.at(-1)?.date;
   if(!history.length)throw Error('找不到最近交易日的收盤紀錄');
   const currentPrice=price;
   const currentDate=marketDate||history.at(-1).date;
-  // 今天直接沿用首頁已取得的即時股價與最新臺銀匯率，不重複抓取或計算。
-  // 其餘六筆才使用各交易日收盤價與該交易日的臺銀匯率。
-  const currentPoint={date:currentDate,priceUSD:currentPrice};
-  const pastSix=history.filter(x=>x.date<currentDate).slice(-6);
-  const recentPrices=[...pastSix,currentPoint];
+  // 圖表固定使用最近七個有效交易日的每日收盤價與各自對應的臺銀匯率。
+  // 首頁則獨立使用最新可取得的即時股價與最新匯率，兩者不強制一致。
+  const recentPrices=history.slice(-7);
   if(!recentPrices.length)throw Error('最近七日沒有有效交易紀錄');
   const recent=await Promise.all(recentPrices.map(async x=>{
-   if(x.date===currentDate){
-    return {...x,fx,fxDate:fxJson.date,shares:Math.floor(budget/fx/x.priceUSD)};
-   }
    const fxDay=await getHistoricalTaiwanBankFx(x.date);
    return {...x,fx:fxDay.rate,fxDate:fxDay.date,shares:Math.floor(budget/fxDay.rate/x.priceUSD)};
   }));
@@ -147,9 +141,9 @@ async function loadData(){
   $('best').textContent=best.toLocaleString('en-US')+' 股';
   const minDate=recent.find(x=>x.shares===worst)?.date||'—';
   const maxDate=recent.find(x=>x.shares===best)?.date||'—';
-  $('date').textContent=currentDate+(currentDate===todayLondon?'（今日報價）':'（最近交易日）');
+  $('date').textContent='最新報價日期：'+currentDate;
   $('status').textContent=entered+'（'+ticker+'）｜剛剛更新：'+new Date().toLocaleString('zh-TW')+'；臺灣銀行匯率日期：'+(fxJson.date||'最新可用')+'。'+(isBest?'目前股數並列或創下七日最高。':'目前尚未達到七日最高。');
-  $('history').innerHTML='<div><span>七日最低</span><span>'+worst+' 股 · '+minDate+'</span></div><div><span>七日最高</span><span>'+best+' 股 · '+maxDate+'</span></div><div><span>目前位置</span><span>'+shares+' 股</span></div>'+recent.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+'</span></div>').join('');
+  $('history').innerHTML='<div><span>七日最低</span><span>'+worst+' 股 · '+minDate+'</span></div><div><span>七日最高</span><span>'+best+' 股 · '+maxDate+'</span></div><div><span>目前位置</span><span>'+shares+' 股</span></div>'+recent.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+' · FX '+fmt(x.fx,4)+'</span></div>').join('');
   renderChart(recent,shares);
  }catch(e){
   $('shares').textContent='暫時無法取得';
@@ -163,7 +157,7 @@ function recalculateBudget(){
  const shares=Math.floor(budget/market.fx/market.price),best=Math.max(...rows.map(x=>x.shares)),worst=Math.min(...rows.map(x=>x.shares));
  const spentUSD=shares*market.price,usd=budget/market.fx;
  $('budgetCaption').textContent='NT'+String.fromCharCode(36)+fmt(budget,0)+' 預算可買';$('shares').textContent=shares.toLocaleString('en-US')+' 股';$('spent').textContent='US$'+fmt(spentUSD);$('remaining').textContent='NT'+String.fromCharCode(36)+fmt((usd-spentUSD)*market.fx,0);$('best').textContent=best.toLocaleString('en-US')+' 股';
- $('history').innerHTML='<div><span>七日最低</span><span>'+worst+' 股</span></div><div><span>七日最高</span><span>'+best+' 股</span></div><div><span>目前位置</span><span>'+shares+' 股</span></div>'+rows.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+'</span></div>').join('');renderChart(rows,shares);
+ $('history').innerHTML='<div><span>七日最低</span><span>'+worst+' 股</span></div><div><span>七日最高</span><span>'+best+' 股</span></div><div><span>目前位置</span><span>'+shares+' 股</span></div>'+rows.slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+' · FX '+fmt(x.fx,4)+'</span></div>').join('');renderChart(rows,shares);
 }
 $('reload').addEventListener('click',loadData);$('budget').addEventListener('input',recalculateBudget);$('symbol').addEventListener('change',loadData);$('symbol').addEventListener('keydown',e=>{if(e.key==='Enter')loadData();});loadData();
 </script></body></html>
