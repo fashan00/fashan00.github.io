@@ -1,70 +1,91 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101827">
-<title>VALU 買入計算器</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/valu/manifest.webmanifest">
+<title>ETF Notifier｜VALU 監控</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#151f30;--muted:#9aa9bd;--text:#eef4ff;--accent:#78a9ff;--line:#2a3850}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101d32,var(--bg) 55%);color:var(--text);font:16px system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:24px 16px}
-main{max-width:520px;margin:0 auto}.top{margin:8px 0 22px}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.12em;font-weight:700}.top h1{font-size:27px;margin:7px 0}.sub,.hint{color:var(--muted);font-size:13px;line-height:1.55}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#101d32,var(--bg) 55%);color:var(--text);font:16px system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;padding:24px 16px 40px}
+main{max-width:540px;margin:0 auto}.top{margin:8px 0 22px}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.12em;font-weight:700}.top h1{font-size:28px;margin:7px 0}.sub,.hint{color:var(--muted);font-size:13px;line-height:1.55}
 .card{background:rgba(21,31,48,.94);border:1px solid var(--line);border-radius:18px;padding:19px;margin:14px 0;box-shadow:0 12px 35px #0003}
-label{display:block;color:#c7d3e5;font-size:13px;margin:14px 0 7px}
-input{width:100%;background:#0c1524;border:1px solid #35455f;border-radius:11px;color:var(--text);font:inherit;padding:13px;outline:none}
-input:focus{border-color:var(--accent)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-button{border:0;border-radius:10px;padding:11px 14px;background:#263954;color:white;font-weight:650;font-size:14px}
-button.primary{background:var(--accent);color:#081426;width:100%;margin-top:15px}
-.result{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}
-.tile{background:#0d1727;border:1px solid var(--line);border-radius:13px;padding:14px}
-.tile .k{font-size:12px;color:var(--muted)}.tile .v{font-size:23px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}
-.big{grid-column:1/-1}.big .v{font-size:34px;color:#9dc1ff}
-.status{font-size:12px;color:var(--muted);margin-top:10px;min-height:18px}
-.foot{font-size:12px;color:var(--muted);line-height:1.6;margin:18px 3px}
-@media(max-width:380px){.grid{grid-template-columns:1fr}.tile .v{font-size:20px}}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.tag{font-size:11px;color:#b7d1ff;border:1px solid #425c83;border-radius:20px;padding:5px 9px}
+label{display:block;color:#c7d3e5;font-size:13px;margin:14px 0 7px}input{width:100%;background:#0c1524;border:1px solid #35455f;border-radius:11px;color:var(--text);font:inherit;padding:13px}
+button{border:0;border-radius:10px;padding:12px 14px;background:#263954;color:white;font-weight:650;font-size:14px;cursor:pointer}button.primary{background:var(--accent);color:#081426;width:100%;margin-top:12px}button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}.tile{background:#0d1727;border:1px solid var(--line);border-radius:13px;padding:14px;min-width:0}.tile .k{font-size:12px;color:var(--muted)}.tile .v{font-size:21px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}.big{grid-column:1/-1}.big .v{font-size:36px;color:#9dc1ff}
+.status{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;min-height:18px}.foot{font-size:12px;color:var(--muted);line-height:1.6;margin:18px 3px}
+.good{color:#8de0b2}.warn{color:#ffd18a}.history{font-size:13px;line-height:1.8;color:#c7d3e5}.history div{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
+@media(max-width:380px){.tile .v{font-size:18px}}
 </style>
+<script src="/valu/onesignal-config.js"></script>
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 </head>
 <body><main>
-<header class="top"><div class="eyebrow">ETF PURCHASE PLANNER</div><h1>VALU 買入計算器</h1><div class="sub">以 NT$1,000,000 預算，自動取得匯率與 VALU 報價，估算最多可買整股數。</div></header>
+<header class="top"><div class="eyebrow">ETF NOTIFIER</div><div class="row"><h1>VALU 七日監控</h1><span class="tag">LSE · USD</span></div><div class="sub">固定以 NT$1,000,000 計算可買整股數。每天更新行情，只有七日內創下最多可買股數時才推播。</div></header>
 <section class="card">
-<label for="budget">台幣預算（TWD）</label><input id="budget" type="number" inputmode="decimal" min="0" step="1000" value="1000000">
+<div class="row"><strong>最新監控結果</strong><button id="reload" type="button">重新整理</button></div>
 <div class="grid">
-<div><label for="fx">USD / TWD 匯率</label><input id="fx" type="number" inputmode="decimal" min="0" step="0.0001" value="32.5"></div>
-<div><label for="price">VALU 最新美元價格</label><input id="price" type="number" inputmode="decimal" min="0" step="0.0001" placeholder="自動取得，可手動修改"></div>
+<div class="tile big"><div class="k">NT$1,000,000 最多可買</div><div class="v" id="shares">載入中…</div></div>
+<div class="tile"><div class="k">VALU 美元收盤價</div><div class="v" id="price">—</div></div>
+<div class="tile"><div class="k">USD / TWD</div><div class="v" id="fx">—</div></div>
+<div class="tile"><div class="k">換算可用美元</div><div class="v" id="usd">—</div></div>
+<div class="tile"><div class="k">買入金額</div><div class="v" id="spent">—</div></div>
+<div class="tile"><div class="k">剩餘台幣估值</div><div class="v" id="remaining">—</div></div>
+<div class="tile"><div class="k">七日最多可買</div><div class="v" id="best">—</div></div>
+<div class="tile"><div class="k">報價日期</div><div class="v" id="date">—</div></div>
 </div>
-<button id="refresh" type="button" style="margin-top:12px">更新股價與匯率</button>
-<div class="status" id="status" aria-live="polite">載入時會自動取得 VALU.L 報價與 USD/TWD 匯率；資料可能延遲。</div>
-<button class="primary" id="calc" type="button">計算可買股數</button>
-<div class="result" aria-live="polite">
-<div class="tile big"><div class="k">最多可買整股</div><div class="v" id="shares">—</div></div>
-<div class="tile"><div class="k">可用美元</div><div class="v" id="usd">—</div></div>
-<div class="tile"><div class="k">買入金額（USD）</div><div class="v" id="spent">—</div></div>
-<div class="tile"><div class="k">剩餘美元</div><div class="v" id="leftusd">—</div></div>
-<div class="tile"><div class="k">剩餘台幣估值</div><div class="v" id="lefttwd">—</div></div><div class="tile"><div class="k">近 7 日最低價可買股數</div><div class="v" id="bestshares">—</div></div>
-</div></section>
-<p class="foot">標的：LSE 美元交易線 VALU（不是英鎊線 VALL）。本工具不計手續費、交易稅、匯差或其他券商費用。股價來源為 Yahoo Finance（VALU.L，可能延遲）；報價與匯率請以富邦實際下單畫面為準。</p>
+<div class="status" id="status" aria-live="polite">正在讀取每日監控資料…</div>
+</section>
+<section class="card">
+<strong>手機推播通知</strong>
+<p class="hint">在 iPhone 上先用 Safari 將本頁「加入主畫面」，再從主畫面開啟並啟用通知。iOS 不允許一般 Safari 分頁直接啟用 Web Push。</p>
+<button class="primary" id="notify">啟用手機推播</button>
+<div class="status" id="pushstatus">推播服務設定完成後即可訂閱。</div>
+</section>
+<section class="card"><strong>最近七日交易紀錄</strong><div class="history" id="history">尚無資料</div></section>
+<section class="card">
+<strong>預算設定</strong><label for="budget">台幣預算（TWD）</label><input id="budget" type="number" min="1" step="1000" value="1000000">
+<div class="status">監控通知固定使用 NT$1,000,000；此處預算只影響本機試算顯示。</div>
+</section>
+<p class="foot">標的：倫敦交易所美元交易線 VALU（Yahoo Finance ticker VALU.L；不是英鎊線 VALL）。股價使用最新可用日線收盤價，可能延遲；匯率為 Frankfurter 參考匯率。未計券商手續費、交易稅及匯差，實際下單以富邦報價為準。行情或匯率來源不可用時不會猜測或發出訊號。</p>
 </main>
 <script>
-const $=id=>document.getElementById(id);
-function fmt(n,d=2){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
-let sevenDayLows=[];
-function calculate(){
- const budget=Number($('budget').value),fx=Number($('fx').value),price=Number($('price').value);
- if(!(budget>0&&fx>0&&price>0)){ $('status').textContent='請輸入大於 0 的預算、匯率與 VALU 價格。';return; }
- const usd=budget/fx,shares=Math.floor(usd/price),spent=shares*price,left=usd-spent;
- $('shares').textContent=shares.toLocaleString('en-US')+' 股';
- $('usd').textContent='$'+fmt(usd);$('spent').textContent='$'+fmt(spent);
- $('leftusd').textContent='$'+fmt(left);$('lefttwd').textContent='NT$'+fmt(left*fx,0);
- const low=sevenDayLows.length?Math.min(...sevenDayLows):null;
- $('bestshares').textContent=low?Math.floor(usd/low).toLocaleString('en-US')+' 股':'—';
- $('status').textContent='已依輸入數值完成估算。';
+const $=id=>document.getElementById(id);let market=null;
+const fmt=(n,d=2)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+async function loadData(){
+ $('status').textContent='正在讀取每日監控資料…';
+ try{
+  const r=await fetch('/valu/data.json?ts='+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);
+  const d=await r.json();market=d;
+  if(!d.price||!d.fx||!d.shares)throw Error('每日行情尚未完成首次更新');
+  $('shares').textContent=Number(d.shares).toLocaleString('en-US')+' 股';
+  $('price').textContent='US$'+fmt(d.price,4);$('fx').textContent=fmt(d.fx,4);
+  $('usd').textContent='US$'+fmt(d.usdBudget);$('spent').textContent='US$'+fmt(d.spentUSD);
+  $('remaining').textContent='NT$'+fmt(d.remainingTWD,0);
+  const max=Math.max(...(d.history||[]).map(x=>x.shares||0));
+  $('best').textContent=max.toLocaleString('en-US')+' 股';
+  $('date').textContent=d.priceDate||'—';
+  $('status').textContent='資料更新時間：'+new Date(d.updatedAt).toLocaleString('zh-TW')+'。'+(d.isSevenDayBest?' 今日創下七日新高可買股數。':' 今日未創下七日新高。');
+  $('status').className='status '+(d.isSevenDayBest?'good':'');
+  $('history').innerHTML=(d.history||[]).slice().reverse().map(x=>'<div><span>'+x.date+'</span><span>'+Number(x.shares).toLocaleString('en-US')+' 股 · $'+fmt(x.priceUSD,4)+'</span></div>').join('')||'尚無資料';
+ }catch(e){$('status').textContent='尚未取得有效行情：'+e.message+'。請稍後重試。';}
 }
-$('calc').addEventListener('click',calculate);
-['budget','fx','price'].forEach(id=>$(id).addEventListener('input',calculate));
-$('refresh').addEventListener('click',async()=>{
- $('status').textContent='正在取得參考匯率…';
- try{const r=await fetch('https://api.frankfurter.app/latest?from=USD&to=TWD');if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();$('fx').value=j.rates.TWD;$('status').textContent='匯率已更新（參考日期：'+j.date+'），可自行修改。';calculate();}
- catch(e){$('status').textContent='匯率更新失敗，請手動輸入匯率。';}
+$('reload').addEventListener('click',loadData);
+$('budget').addEventListener('input',()=>{if(!market||!market.price||!market.fx)return;const n=Number($('budget').value);if(n>0)$('shares').textContent=Math.floor(n/market.fx/market.price).toLocaleString('en-US')+' 股（本機預算）';});
+$('notify').addEventListener('click',async()=>{
+ const appId=window.ETF_NOTIFIER_ONESIGNAL_APP_ID;
+ if(!appId||appId==='YOUR_ONESIGNAL_APP_ID'){$('pushstatus').textContent='推播服務尚未完成設定：需要 OneSignal App ID 與 GitHub Actions Secrets。';return;}
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)){$('pushstatus').textContent='此瀏覽器不支援 Web Push。請用 iOS 16.4+ Safari 加入主畫面後開啟。';return;}
+ try{
+  await window.OneSignalDeferred?.push(async function(OneSignal){
+   await OneSignal.init({appId:appId,serviceWorkerPath:'/valu/OneSignalSDKWorker.js',serviceWorkerParam:{scope:'/valu/'}});
+   await OneSignal.Notifications.requestPermission();
+   await OneSignal.User.PushSubscription.optIn();
+   $('pushstatus').textContent='已送出推播訂閱要求。若 iPhone 顯示詢問，請選擇允許。';
+  });
+ }catch(e){$('pushstatus').textContent='推播啟用失敗：'+e.message;}
 });
-calculate();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/valu/OneSignalSDKWorker.js',{scope:'/valu/'}).catch(()=>{}));
+loadData();
 </script></body></html>
