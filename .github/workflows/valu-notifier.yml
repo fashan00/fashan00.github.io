@@ -1,4 +1,4 @@
-name: ETF Notifier - VALU daily data
+name: ETF Monitor - VALU daily data
 on:
   schedule:
     - cron: '0 0 * * 1-5'
