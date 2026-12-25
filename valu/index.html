@@ -25,28 +25,29 @@ button.primary{background:var(--accent);color:#081426;width:100%;margin-top:15px
 </style>
 </head>
 <body><main>
-<header class="top"><div class="eyebrow">ETF PURCHASE PLANNER</div><h1>VALU 買入計算器</h1><div class="sub">輸入台幣預算、匯率與 VALU 美元報價，估算最多可買的整股數。</div></header>
+<header class="top"><div class="eyebrow">ETF PURCHASE PLANNER</div><h1>VALU 買入計算器</h1><div class="sub">以 NT$1,000,000 預算，自動取得匯率與 VALU 報價，估算最多可買整股數。</div></header>
 <section class="card">
-<label for="budget">台幣預算（TWD）</label><input id="budget" type="number" inputmode="decimal" min="0" step="1000" value="100000">
+<label for="budget">台幣預算（TWD）</label><input id="budget" type="number" inputmode="decimal" min="0" step="1000" value="1000000">
 <div class="grid">
 <div><label for="fx">USD / TWD 匯率</label><input id="fx" type="number" inputmode="decimal" min="0" step="0.0001" value="32.5"></div>
-<div><label for="price">VALU 美元價格</label><input id="price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="輸入報價"></div>
+<div><label for="price">VALU 最新美元價格</label><input id="price" type="number" inputmode="decimal" min="0" step="0.0001" placeholder="自動取得，可手動修改"></div>
 </div>
-<button id="refresh" type="button" style="margin-top:12px">更新參考匯率</button>
-<div class="status" id="status" aria-live="polite">匯率可手動修改；股價請填入 LSE 美元交易線 VALU 報價。</div>
+<button id="refresh" type="button" style="margin-top:12px">更新股價與匯率</button>
+<div class="status" id="status" aria-live="polite">載入時會自動取得 VALU.L 報價與 USD/TWD 匯率；資料可能延遲。</div>
 <button class="primary" id="calc" type="button">計算可買股數</button>
 <div class="result" aria-live="polite">
 <div class="tile big"><div class="k">最多可買整股</div><div class="v" id="shares">—</div></div>
 <div class="tile"><div class="k">可用美元</div><div class="v" id="usd">—</div></div>
 <div class="tile"><div class="k">買入金額（USD）</div><div class="v" id="spent">—</div></div>
 <div class="tile"><div class="k">剩餘美元</div><div class="v" id="leftusd">—</div></div>
-<div class="tile"><div class="k">剩餘台幣估值</div><div class="v" id="lefttwd">—</div></div>
+<div class="tile"><div class="k">剩餘台幣估值</div><div class="v" id="lefttwd">—</div></div><div class="tile"><div class="k">近 7 日最低價可買股數</div><div class="v" id="bestshares">—</div></div>
 </div></section>
-<p class="foot">標的：LSE 美元交易線 VALU（不是英鎊線 VALL）。本工具不計手續費、交易稅、匯差或其他券商費用。報價請以富邦下單畫面為準；匯率為參考值，計算結果僅供估算。</p>
+<p class="foot">標的：LSE 美元交易線 VALU（不是英鎊線 VALL）。本工具不計手續費、交易稅、匯差或其他券商費用。股價來源為 Yahoo Finance（VALU.L，可能延遲）；報價與匯率請以富邦實際下單畫面為準。</p>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 function fmt(n,d=2){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+let sevenDayLows=[];
 function calculate(){
  const budget=Number($('budget').value),fx=Number($('fx').value),price=Number($('price').value);
  if(!(budget>0&&fx>0&&price>0)){ $('status').textContent='請輸入大於 0 的預算、匯率與 VALU 價格。';return; }
@@ -54,6 +55,8 @@ function calculate(){
  $('shares').textContent=shares.toLocaleString('en-US')+' 股';
  $('usd').textContent='$'+fmt(usd);$('spent').textContent='$'+fmt(spent);
  $('leftusd').textContent='$'+fmt(left);$('lefttwd').textContent='NT$'+fmt(left*fx,0);
+ const low=sevenDayLows.length?Math.min(...sevenDayLows):null;
+ $('bestshares').textContent=low?Math.floor(usd/low).toLocaleString('en-US')+' 股':'—';
  $('status').textContent='已依輸入數值完成估算。';
 }
 $('calc').addEventListener('click',calculate);
