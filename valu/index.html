@@ -39,21 +39,33 @@ async function getJson(url){
  if(!r.ok)throw Error('HTTP '+r.status+(r.headers.get('X-Cors-Error')?': '+r.headers.get('X-Cors-Error'):''));
  return r.json();}finally{clearTimeout(timer)}
 }
-async function getTaiwanBankFx(){
+async function getTaiwanBankFx(date='day'){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8500);
  try{
-  const url='https://rate.bot.com.tw/xrt/flcsv/0/day';
+  const url='https://rate.bot.com.tw/xrt/flcsv/0/'+date;
   const r=await fetch('https://proxy.cors.dev/'+url,{cache:'no-store',credentials:'omit',signal:controller.signal});
   if(!r.ok)throw Error('臺灣銀行匯率 CSV HTTP '+r.status);
   const csv=await r.text();
   const line=csv.split(String.fromCharCode(10)).map(x=>x.trim()).find(x=>x.startsWith('USD,'));
   if(!line)throw Error('臺灣銀行資料中找不到 USD 匯率');
   const cells=line.split(',').map(x=>x.trim().replace(/^"|"$/g,''));
-  // 臺銀 CSV 買賣欄位分組：即期賣出位於「即期.1」（第 14 欄，index 13）。
+  // CSV 的即期賣出欄為「即期.1」，index 13。
   const fx=Number((cells[13]||'').replace(/,/g,''));
   if(!(fx>0))throw Error('臺灣銀行 USD 即期賣出價格式異常（CSV 欄位不符）');
-  return {rates:{TWD:fx},date:'臺灣銀行今日牌告（即期賣出）'};
+  return {rate:fx,date};
  }finally{clearTimeout(timer)}
+}
+async function getHistoricalTaiwanBankFx(date){
+ const parts=date.split('-').map(Number);
+ const d=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]));
+ for(let i=0;i<=4;i++){
+  const key=d.toISOString().slice(0,10);
+  try{return await getTaiwanBankFx(key)}catch(e){
+   if(i===4)throw Error(date+' 找不到臺銀歷史匯率：'+e.message);
+   d.setUTCDate(d.getUTCDate()-1);
+  }
+ }
+ throw Error(date+' 找不到臺銀歷史匯率');
 }
 
 function renderChart(rows,currentShares){
@@ -77,7 +89,7 @@ async function loadData(){
  try{
   const [chartJson,fxJson]=await Promise.all([
    getJson('https://query1.finance.yahoo.com/v8/finance/chart/VALU.L?range=1mo&interval=1d'),
-   getTaiwanBankFx()
+   getTaiwanBankFx('day')
   ]);
   const result=chartJson.chart?.result?.[0];
   if(!result)throw Error(chartJson.chart?.error?.description||'Yahoo Finance 暫時沒有報價');
@@ -108,8 +120,12 @@ async function loadData(){
   }else{
    history.push({date:currentDate,priceUSD:currentPrice,shares:Math.floor(usd/currentPrice)});
   }
-  const recent=history.slice(-7);
-  if(!recent.length)throw Error('最近七日沒有有效交易紀錄');
+  const recentPrices=history.slice(-7);
+  if(!recentPrices.length)throw Error('最近七日沒有有效交易紀錄');
+  const recent=await Promise.all(recentPrices.map(async x=>{
+   const fxDay=await getHistoricalTaiwanBankFx(x.date);
+   return {...x,fx:fxDay.rate,fxDate:fxDay.date,shares:Math.floor(budget/fxDay.rate/x.priceUSD)};
+  }));
   const shares=Math.floor(usd/currentPrice);
   const spentUSD=shares*currentPrice;
   const remainingUSD=usd-spentUSD;
@@ -120,7 +136,6 @@ async function loadData(){
   $('shares').textContent=shares.toLocaleString('en-US')+' 股';
   $('price').textContent='US$'+fmt(currentPrice,4);
   $('fx').textContent=fmt(fx,4);
-  $('usd').textContent='US$'+fmt(usd);
   $('spent').textContent='US$'+fmt(spentUSD);
   $('remaining').textContent='NT$'+fmt(remainingUSD*fx,0);
   $('best').textContent=best.toLocaleString('en-US')+' 股';
